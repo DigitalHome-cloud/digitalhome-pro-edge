@@ -60,3 +60,11 @@ where a design is kept.
   many homes links once per home until the cloud's edge API knows otherwise.
 - Real homes, quotes and prices never enter this repository: examples and
   tests use invented ones.
+
+## Amendment (2026-12-08): the label sheets are the Portal's
+
+The label sheets are still a view of the graph, but no longer this edge's:
+darkfactory ADR 0024 moved them to the Portal (BUILD → Labels), which builds
+them from the design this edge publishes. The edge keeps what each label
+says (`dhp:labelText`, `dhp:labelShort`, `dhp:symbol`, `dhp:phaseConductor`)
+and the checks next to it; it prints nothing and mints no blank tags.

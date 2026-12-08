@@ -225,16 +225,12 @@ def test_vault_items_are_tagged_several_at_once(d, fake):
         c.vault_tag(ws, items=["a.jpg"])
 
 
-def test_blank_tags_are_minted_numbered_on_and_an_observation_is_adopted(d, fake):
+def test_an_observation_on_a_blank_tag_is_adopted(d, fake):
     ws, b = survey(d)
     c = cf.Configs(d)
     c.publish_first_live(ws)
-    assert [t["n"] for t in c.mint_tags(ws, 2)["tags"]] == [1, 2]
-    second = c.mint_tags(ws, 3)["tags"]
-    assert [t["n"] for t in second] == [3, 4, 5]                         # numbered on: a sheet can be counted
-    assert len(c.blank_tags(ws)["batches"]) == 2
-    with pytest.raises(cf.ConfigError, match="1 to 200"):
-        c.mint_tags(ws, 0)
+    # a blank tag the Portal minted for the home (BUILD → Labels, ADR 0024)
+    second = [{"tagId": t} for t in c._call(ws, "tags", {"count": 1})["tags"]]
     # on site, the phone filed a photo of a socket the design does not have
     obs = f"obs-{second[0]['tagId'][2:]}"
     fake.vault["c" * 64] = {"name": "survey-1.jpg", "caption": "socket by the door",

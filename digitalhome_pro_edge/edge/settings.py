@@ -71,15 +71,13 @@ CHAT_ALLOWED: List[Tuple[str, str]] = [
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/boards/[a-z]+-[a-z0-9]{8}"),
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/circuits/circuit-[a-z0-9]{8}/move"),
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/items/[a-z]+-[a-z0-9]{8}/(place|rename|reference|label|phase)"),
-    ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/labels/settings"),
     ("DELETE", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/items/[a-z]+-[a-z0-9]{8}"),
     # history (ADR-0009): name a revision, make a baseline, go back to one (as a new revision)
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/revisions/([0-9]{1,5}|latest)/(tag|restore)"),
     # the home's configurations and vault (ADR-0010): publish, promote and withdraw only as proposals a person confirms
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/configuration/(option|pull|push|publish|promote|withdraw)"),
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/vault/(upload|tag)"),
-    # the site survey (ADR 0018 point 10): blank tags, and an observation the design now has
-    ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/labels/blank"),
+    # the site survey (ADR 0018 point 10): an observation the design now has (blank tags are minted in the Portal)
     ("POST", r"/api/workspaces/[a-z][a-z0-9-]{0,39}/observations/adopt"),
     ("POST", r"/api/partners"),
     ("POST", r"/api/market/(subscribe|sync)"),

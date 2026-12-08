@@ -32,7 +32,6 @@ import hashlib
 import json
 import mimetypes
 import re
-from datetime import datetime, timezone
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -49,8 +48,6 @@ MAX_FILES = 100
 # what a survey photo shows (ADR 0018 point 10): a vault tag that is not a version
 SUBJECT_TAG = re.compile(r"^(survey|(item|kind|room):.+)$")
 TAG_ID = re.compile(r"^t-[abcdefghjkmnpqrstuvwxyz23456789]{10}$")
-BLANK_FILE = "blank-tags.json"            # the workspace's minted blank tags (runtime data, never committed)
-MAX_MINT = 200
 
 
 class ConfigError(ValueError):
@@ -345,35 +342,7 @@ class Configs:
         return {"status": r.get("status"), "items": [{"name": names.get(x["sha256"]), **x} for x in r.get("items", [])]}
 
     # ------------------------------------------------- the site survey (point 10)
-
-    def _blank_path(self, ws: str) -> Path:
-        return self.d.kb.folder(ws) / BLANK_FILE
-
-    def blank_tags(self, ws: str) -> Dict[str, Any]:
-        """The blank tags minted for this workspace's home, in batches, newest last."""
-        p = self._blank_path(ws)
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
-        return {"batches": data.get("batches", [])}
-
-    def mint_tags(self, ws: str, count: int) -> Dict[str, Any]:
-        """Mint `count` blank QR tags for the home in the cloud and keep them
-        here, numbered on from the last batch, so a sheet can be printed again
-        without minting again."""
-        n = int(count)
-        if not 1 <= n <= MAX_MINT:
-            raise ConfigError(f"mint 1 to {MAX_MINT} tags at a time")
-        got = self._call(ws, "tags", {"count": n})
-        tags = [t for t in got.get("tags", []) if TAG_ID.match(str(t))]
-        have = self.blank_tags(ws)["batches"]
-        first = 1 + sum(len(b["tags"]) for b in have)
-        batch = {"mintedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                 "tags": [{"tagId": t, "n": first + k} for k, t in enumerate(tags)]}
-        p = self._blank_path(ws)
-        p.write_text(json.dumps({"batches": have + [batch]}, ensure_ascii=False, indent=1), encoding="utf-8")
-        return batch
+    # blank tags are minted and printed in the Portal (BUILD → Labels, ADR 0024)
 
     def bind_tag(self, ws: str, tag: str, item: str = "") -> Dict[str, Any]:
         """Bind a blank tag of this home to an item (or unbind it)."""

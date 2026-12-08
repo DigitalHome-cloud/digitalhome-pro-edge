@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The page's API, the labels and the chat's allowed calls. Invented data."""
+"""The page's API, what the Labels tab reads, and the chat's allowed calls. Invented data."""
 
 from __future__ import annotations
 
@@ -8,12 +8,9 @@ import re
 import pytest
 
 from digitalhome_pro_edge import app as web
-from digitalhome_pro_edge import labels as lb
 from digitalhome_pro_edge.core import version
 from digitalhome_pro_edge.edge import settings
 
-
-CARDS = {"site": "https://portal.example", "home_id": "h-abcdefghjk"}
 
 
 @pytest.fixture
@@ -53,16 +50,14 @@ def test_build_read_and_report_over_http(client):
     assert client.get(f"/api/workspaces/{w}/export.ttl").mimetype == "text/turtle"
 
 
-def test_a_workspace_without_a_home_in_the_cloud_prints_no_codes(client):
+def test_the_labels_are_made_in_the_portal_not_here(client):
     w, b, r, c = build(client)                                         # never attached to a linked connection
-    page = client.get(f"/workspaces/{w}/labels?layout=grid").get_data(as_text=True)
-    assert page.count("<svg") == 0 and "No QR codes" in page           # never a link to this edge
-    assert "Lights" in page and "window.print()" in page
-
-
-def test_a_code_opens_the_items_card_in_the_portal_by_homeid():
-    url = lb.card_url("https://portal.example/", "h-abcdefghjk", "circuit-abcdefgh")
-    assert url == "https://portal.example/id/?h=h-abcdefghjk&i=circuit-abcdefgh"
+    draft = client.get(f"/api/workspaces/{w}/labels").get_json()
+    assert draft["portal"] is None                                     # publish to a home first (ADR 0024)
+    assert [x["title"] for x in draft["labels"]] == ["RCD 1", "Lights"]
+    assert client.get(f"/workspaces/{w}/labels").status_code == 404   # no print page on the edge any more
+    for path in (f"/api/workspaces/{w}/labels/settings", f"/api/workspaces/{w}/labels/blank"):
+        assert client.post(path, json={}).status_code in (404, 405)
 
 
 def test_every_change_the_tools_propose_is_allowed(client):
@@ -85,52 +80,6 @@ def test_selection_is_what_the_page_has_open(client):
     client.post("/api/selection", json={"workspace": w, "item": c})
     assert client.get("/api/selection").get_json() == {"workspace": w, "item": c}
     assert settings.CHAT_SELECTION() == f"{w}/{c}/"
-
-
-def big_design():
-    circuits = [{"id": f"circuit-{i:08d}", "label": f"Circuit {i}", "rated_current": 16.0, "cross_section": 1.5}
-                for i in range(30)]
-    return {"workspace": "w", "title": "T", "boards": [{
-        "id": "board-00000001", "label": "Main", "rows": 3, "modules_per_row": 13,
-        "rcds": [{"id": "rcd-00000001", "label": "R1", "rated_current": 40.0, "sensitivity_ma": 30.0,
-                  "rcd_type": "A", "circuits": circuits}],
-        "devices": [{"id": "contactor-00000001", "label": "Day/night", "kind": "contactor",
-                     "rated_current": 20.0, "modules": 1}]}]}
-
-
-def test_grid_fills_a4_sheets_of_24_and_skips_used_cells():
-    page = lb.sheet(big_design(), CARDS, layout="grid")
-    assert page.count('class="sheet"') == 2                       # 32 labels → 2 sheets of 24
-    assert "size: A4 portrait" in page and page.count("<svg") == 32
-    skipped = lb.sheet(big_design(), CARDS, layout="grid", skip=20)
-    assert skipped.count('class="lbl used"') == 20 and skipped.count('class="sheet"') == 3   # 20 + 32 = 52 cells
-
-
-def test_strips_follow_the_board_rows_and_fit_the_sheet():
-    rows = lb.strips(big_design())
-    assert all(sum(c["width"] for c in r["cells"]) <= lb.PAGE_H - 2 * lb.MARGIN for r in rows)
-    first = rows[0]["cells"]
-    assert first[0]["kind"] == "rcd" and first[0]["width"] == 2 * lb.MODULE_MM
-    modules = sum(c["modules"] for r in rows for c in r["cells"] if not c.get("free"))
-    assert modules == 2 + 30 + 1
-    assert sum(c["modules"] for r in rows for c in r["cells"]) == 3 * 13      # the rest are blanks
-    page = lb.sheet(big_design(), CARDS, layout="strip")
-    assert "size: A4 landscape" in page
-
-
-def test_a_row_wider_than_the_sheet_is_cut_into_pieces():
-    d = big_design()
-    d["boards"][0]["modules_per_row"] = 18                      # 18 × 17.5 = 315 mm > 281 mm
-    rows = lb.strips(d)
-    assert any(r["part"] for r in rows)
-    assert all(sum(c["width"] for c in r["cells"]) <= lb.PAGE_H - 2 * lb.MARGIN for r in rows)
-
-
-def test_label_route_takes_layout_skip_and_module(client):
-    w, b, r, c = build(client)
-    page = client.get(f"/workspaces/{w}/labels?layout=strip&module=18").get_data(as_text=True)
-    assert "A4 landscape" in page and "width:36.0mm" in page          # the RCD: 2 modules of 18 mm
-    assert client.get(f"/workspaces/{w}/labels?skip=x").status_code == 400
 
 
 def test_a_dropped_file_becomes_the_chats_selection(client):
@@ -203,14 +152,3 @@ def test_switching_connection_shows_that_clouds_homes(client, monkeypatch):
     current["name"] = "prod"
     got = client.get("/api/cloud-homes").get_json()
     assert got["homes"][0]["smartHomeId"] == "prod-home" and got["connection"] == "prod"
-
-
-def test_a_blank_sheet_holds_only_tag_ids_and_counts_them():
-    from digitalhome_pro_edge import labels as lb
-    blanks = [{"tagId": f"t-{c * 10}", "n": i + 1} for i, c in enumerate("mnp")]
-    page = lb.sheet({"title": "Invented", "boards": []}, {"site": "https://portal.example.test", "home_id": "h-abcdefghjk"},
-                    settings={"kind": "blank"}, blanks=blanks)
-    assert page.count('class="tag"') == 3 and "T-01" in page and "T-03" in page
-    assert lb.blank_url("https://portal.example.test/", "t-mmmmmmmmmm") == "https://portal.example.test/id/?t=t-mmmmmmmmmm"
-    assert "h-abcdefghjk" not in page                                   # no home, no item: the tag is bound on site
-    assert "mint some" in lb.sheet({"title": "x", "boards": []}, {"site": "s", "home_id": "h"}, settings={"kind": "blank"})

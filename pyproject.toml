@@ -20,7 +20,7 @@ classifiers = [
 # engine.py is standard library only. Flask is the web page's, and mcp
 # is the agent server's; every console script below is installed, so
 # these are dependencies rather than optional extras.
-dependencies = ["flask>=3.0", "mcp>=2,<3", "rdflib>=7.0", "pyshacl>=0.26", "segno>=1.6"]
+dependencies = ["flask>=3.0", "mcp>=2,<3", "rdflib>=7.0", "pyshacl>=0.26"]
 
 [project.urls]
 Homepage = "https://github.com/DigitalHome-cloud/digitalhome-pro-edge"

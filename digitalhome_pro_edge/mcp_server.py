@@ -303,10 +303,11 @@ def set_position(workspace: str, item: str, row: int = 0, slot: int = 0) -> dict
 
 @server.tool()
 def label_draft(workspace: str) -> dict:
-    """The labels as they would print, with what to look at first: per label
-    its text, short line, pictogram, phase, module numbers and warnings
-    (too_long, no_rating, to_verify, no_phase, duplicate, position); the
-    cable labels (id, cable, length); the wizard's print settings."""
+    """What each label says, with what to look at first: per label its text,
+    short line, pictogram, phase, module numbers and warnings (too_long,
+    no_rating, to_verify, no_phase, duplicate, position). The labels are
+    made and printed in the Portal (portal.labels: its Labels page on this
+    home), from the design once it is published."""
     return _get(_ws(workspace) + "/labels")
 
 
@@ -575,13 +576,6 @@ def adopt_observation(workspace: str, observation: str, item: str) -> dict:
     photos are filed under the item, and its blank tag opens the item's card."""
     return act(f"File observation {observation} under {item} in {workspace}", "POST",
                _ws(workspace) + "/observations/adopt", {"observation": observation, "item": item})
-
-
-@server.tool()
-def mint_blank_tags(workspace: str, count: int = 24) -> dict:
-    """Mint blank QR tags for the home's site survey (1 to 200); print them
-    in the label wizard as "Blank survey tags"."""
-    return act(f"Mint {count} blank QR tags for {workspace}", "POST", _ws(workspace) + "/labels/blank", {"count": count})
 
 
 @server.tool()

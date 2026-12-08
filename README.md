@@ -6,8 +6,10 @@
 Claude. A home has one or more **workspaces**, each an active project (a new
 switchboard, a kitchen) holding one design: boards → RCDs → circuits →
 points in rooms. Claude proposes every change and you confirm it; the page
-shows the board, a **report** against NF C 15-100, the **materials**, and
-prints **QR labels** for the board. Product data and prices come from each
+shows the board, a **report** against NF C 15-100 and the **materials**, and
+sets what each **label** says (text, pictogram, phase). The labels themselves
+are made and printed in the Portal (BUILD → Labels) from the published
+design: this edge prints none (darkfactory ADR 0024). Product data and prices come from each
 **partner** by API or by an imported file (BMEcat, Datanorm, CSV) and stay on
 this computer. Partners can also be sellers of the **digitalhome.cloud
 marketplace**: their catalogues sync both ways, merged statement by statement

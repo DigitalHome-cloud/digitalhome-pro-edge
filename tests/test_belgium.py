@@ -105,5 +105,5 @@ def test_the_edition_and_labels_of_a_surveyed_belgian_board(d, be):
     labels = {x["item"]: x for x in lb.board_labels(d.design(be))}
     assert labels[r]["modules"] == 4 and "type ?" in labels[r]["detail"]
     assert labels[c]["modules"] == 2 and labels[c]["short"] == "? A" and "? mm²" in labels[c]["detail"]
-    row = lb.strips(d.design(be))[0]
-    assert [cell["width"] for cell in row["cells"] if not cell.get("free")] == [4 * lb.MODULE_MM, 2 * lb.MODULE_MM]
+    row = lb.layout(d.design(be))[0]["rows"][0]
+    assert [cell["width"] for cell in row["cells"] if not cell.get("free")] == [4, 2]   # modules

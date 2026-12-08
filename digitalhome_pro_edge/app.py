@@ -3,7 +3,7 @@
 # Copyright (C) 2026 D-LAB-5
 """
 app.py — the digitalhome.pro page and its API: workspaces and their designs
-(designs.py), labels (labels.py) and partner sources (partners.py).
+(designs.py), what each label says (labels.py; the labels are made in the Portal, ADR 0024) and partner sources (partners.py).
 
     digitalhome-pro-edge-web                       # http://127.0.0.1:8773
     digitalhome-pro-edge-web --port 9000
@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+import urllib.parse
+from typing import Optional
 
 from flask import abort, jsonify, render_template, request, send_file
 
@@ -275,12 +277,6 @@ def vault_tag(ws: str):
     return run(configs().vault_tag, ws, **fields("items", "add", "remove"))
 
 
-@app.post("/api/workspaces/<ws>/labels/blank")
-def mint_blank_tags(ws: str):
-    # blank QR tags for the site survey (ADR 0018 point 10), minted in the cloud
-    return run(configs().mint_tags, ws, **fields("count"))
-
-
 @app.get("/api/workspaces/<ws>/observations")
 def observations(ws: str):
     return run(configs().observations, ws)
@@ -301,71 +297,33 @@ def vault_upload(ws: str):
     return run(configs().vault_upload, ws, **fields("config_version", "names", "dry_run"))
 
 
-@app.get("/workspaces/<ws>/labels")
-def labels(ws: str):
-    """The print page: the wizard's saved settings, then what the query says."""
-    try:
-        d = designs().design(ws)
-    except dz.NotFound:
-        abort(404)
-    s = lb.load_settings(designs().kb.folder(ws))
-    q = request.args
-    try:
-        if "skip" in q:
-            s["skip"] = int(q["skip"])
-        if "module" in q:
-            s["module_mm"] = float(q["module"])
-        if "height" in q:
-            s["strip_h"] = float(q["height"])
-        if "layout" in q:
-            s["kind"] = {"strip": "board", "grid": "qr"}.get(q["layout"], q["layout"])
-        s = lb.clean_settings(s)
-    except ValueError:
-        abort(400, "skip, module and height are numbers: module 9 to 27 mm, height 10 to 60 mm")
-    blanks = [t for b in configs().blank_tags(ws)["batches"] for t in b["tags"]] if s["kind"] == "blank" else None
-    resp = app.response_class(lb.sheet(d, _cards(ws), settings=s, blanks=blanks), mimetype="text/html")
-    # the Labels tab previews this page in a frame: its own origin only (the layer denies framing otherwise)
-    resp.headers["X-Frame-Options"] = "SAMEORIGIN"
-    resp.headers["Content-Security-Policy"] = "frame-ancestors 'self'; base-uri 'none'; object-src 'none'"
-    return resp
-
-
-def _cards(ws: str) -> Optional[dict]:
-    """Where the QR codes point: the Portal of the workspace's connection and
-    the home's homeId, or None while the workspace has no home in the cloud."""
+def _portal(ws: str) -> Optional[dict]:
+    """Where this workspace's labels are made: the Labels page of the Portal of
+    its connection, on its home (ADR 0024), or None while the workspace has no
+    home in the cloud (publish the design first)."""
     try:
         link = configs().link(ws)
         site = cloud.load_state(link["instance"]).get("site") if link["instance"] else None
         home_id = link["homeId"] or (configs().home_id(ws) if site else "")
     except Exception:                       # not attached, not linked, the cloud not reachable
         return None
-    return {"site": site, "home_id": home_id} if site and home_id else None
+    if not (site and home_id):
+        return None
+    home = link.get("home") or ""
+    return {"site": site, "labels": f"{site.rstrip('/')}/labels/" + (f"?home={urllib.parse.quote(home)}" if home else "")}
 
 
 def _label_draft(ws: str) -> dict:
     d = designs().design(ws)
-    s = lb.load_settings(designs().kb.folder(ws))
-    cards = _cards(ws)
-    return {"workspace": ws, "supply": d["supply"], "supply_set": d["supply_set"], "settings": s,
-            "cards": cards, "boards": [{"id": b["id"], "label": b["label"], "tag": b.get("label_short", "")}
-                                       for b in d["boards"]],
-            "labels": lb.warnings(d, s, cards), "cables": lb.cable_labels(d, s),
-            "blank": sum(len(b["tags"]) for b in configs().blank_tags(ws)["batches"])}
+    return {"workspace": ws, "supply": d["supply"], "supply_set": d["supply_set"], "portal": _portal(ws),
+            "boards": [{"id": b["id"], "label": b["label"], "tag": b.get("label_short", "")} for b in d["boards"]],
+            "labels": lb.warnings(d)}
 
 
 @app.get("/api/workspaces/<ws>/labels")
 def label_draft(ws: str):
+    """What each label says, with what to look at; they are made in the Portal."""
     return run(_label_draft, ws)
-
-
-@app.get("/api/workspaces/<ws>/labels/settings")
-def get_label_settings(ws: str):
-    return run(lambda: (designs().design(ws), lb.load_settings(designs().kb.folder(ws)))[1])
-
-
-@app.post("/api/workspaces/<ws>/labels/settings")
-def set_label_settings(ws: str):
-    return run(lambda: (designs().design(ws), lb.save_settings(designs().kb.folder(ws), body()))[1])
 
 
 @app.post("/api/workspaces/<ws>/items/<item>/label")
